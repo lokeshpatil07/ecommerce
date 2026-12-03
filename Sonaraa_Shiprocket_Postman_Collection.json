@@ -1,0 +1,351 @@
+{
+  "info": {
+    "name": "Sonaraa - Shiprocket Shipping API",
+    "description": "Postman Collection for testing Sonaraa Laravel Shipping endpoints and direct Shiprocket API integration.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "order_id",
+      "value": "SON-100001",
+      "type": "string"
+    },
+    {
+      "key": "shiprocket_base_url",
+      "value": "https://apiv2.shiprocket.in/v1/external",
+      "type": "string"
+    },
+    {
+      "key": "shiprocket_jwt",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Laravel Backend Flow",
+      "item": [
+        {
+          "name": "1. Admin Login (Auto-saves admin_token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data.accessToken) {",
+                  "    pm.collectionVariables.set('admin_token', jsonData.data.accessToken);",
+                  "    console.log('Saved admin_token successfully!');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@sonaraa.com\",\n  \"password\": \"Admin@123456\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/admin/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "admin", "login"]
+            }
+          }
+        },
+        {
+          "name": "2. Check Serviceability (Estimate)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/shipping/serviceability?pincode=411014&weight=0.2&isCod=0",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "shipping", "serviceability"],
+              "query": [
+                { "key": "pincode", "value": "411014" },
+                { "key": "weight", "value": "0.2" },
+                { "key": "isCod", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Push Order to Shiprocket (Create Shipment)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/orders/{{order_id}}/shipment",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders", "{{order_id}}", "shipment"]
+            }
+          }
+        },
+        {
+          "name": "4. Assign Courier & Generate AWB",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courierId\": null\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/orders/{{order_id}}/shipment/awb",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders", "{{order_id}}", "shipment", "awb"]
+            }
+          }
+        },
+        {
+          "name": "5. Request Carrier Pickup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/orders/{{order_id}}/shipment/pickup",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders", "{{order_id}}", "shipment", "pickup"]
+            }
+          }
+        },
+        {
+          "name": "6. Get Shipping Label (PDF URL)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/orders/{{order_id}}/shipment/label",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders", "{{order_id}}", "shipment", "label"]
+            }
+          }
+        },
+        {
+          "name": "7. Track Shipment (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/orders/{{order_id}}/shipment/track",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "orders", "{{order_id}}", "shipment", "track"]
+            }
+          }
+        },
+        {
+          "name": "8. Customer Track Order",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/orders/{{order_id}}/track",
+              "host": ["{{base_url}}"],
+              "path": ["orders", "{{order_id}}", "track"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B. Direct Shiprocket API (Bypassing App)",
+      "item": [
+        {
+          "name": "1. Direct Shiprocket Login (Auto-saves shiprocket_jwt)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('shiprocket_jwt', jsonData.token);",
+                  "    console.log('Saved shiprocket_jwt successfully!');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lokeshtpatil23@gmail.com\",\n  \"password\": \"0Ik50Ws*1r9lQ7FSEy&Pf8HgaWq6*NBF\"\n}"
+            },
+            "url": {
+              "raw": "{{shiprocket_base_url}}/auth/login",
+              "host": ["{{shiprocket_base_url}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "2. Direct Serviceability Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shiprocket_jwt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{shiprocket_base_url}}/courier/serviceability/?pickup_postcode=411014&delivery_postcode=411014&weight=0.2&cod=0",
+              "host": ["{{shiprocket_base_url}}"],
+              "path": ["courier", "serviceability", ""],
+              "query": [
+                { "key": "pickup_postcode", "value": "411014" },
+                { "key": "delivery_postcode", "value": "411014" },
+                { "key": "weight", "value": "0.2" },
+                { "key": "cod", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Direct Create Adhoc Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shiprocket_jwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"POSTMAN-TEST-{{$timestamp}}\",\n  \"order_date\": \"2026-11-18 12:00\",\n  \"pickup_location\": \"work\",\n  \"billing_customer_name\": \"Lokesh\",\n  \"billing_last_name\": \"Patil\",\n  \"billing_address\": \"Nyati Enthral, Kharadi\",\n  \"billing_address_2\": \"Kharadi South Main Road\",\n  \"billing_city\": \"Pune\",\n  \"billing_pincode\": 411014,\n  \"billing_state\": \"Maharashtra\",\n  \"billing_country\": \"India\",\n  \"billing_email\": \"customer@sonaraa.com\",\n  \"billing_phone\": 9172879403,\n  \"shipping_is_billing\": true,\n  \"order_items\": [\n    {\n      \"name\": \"18K Anti-Tarnish Solitaire Ring\",\n      \"sku\": \"SON-RNG-001\",\n      \"units\": 1,\n      \"selling_price\": 599,\n      \"hsn\": 7117\n    }\n  ],\n  \"payment_method\": \"Prepaid\",\n  \"sub_total\": 599,\n  \"length\": 10,\n  \"breadth\": 10,\n  \"height\": 5,\n  \"weight\": 0.2\n}"
+            },
+            "url": {
+              "raw": "{{shiprocket_base_url}}/orders/create/adhoc",
+              "host": ["{{shiprocket_base_url}}"],
+              "path": ["orders", "create", "adhoc"]
+            }
+          }
+        },
+        {
+          "name": "4. Direct Cancel Order on Shiprocket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shiprocket_jwt}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [1737731521]\n}"
+            },
+            "url": {
+              "raw": "{{shiprocket_base_url}}/orders/cancel",
+              "host": ["{{shiprocket_base_url}}"],
+              "path": ["orders", "cancel"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

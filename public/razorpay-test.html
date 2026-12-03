@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sonaraa - Razorpay Payment Flow Test</title>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #fdfbf7;
+            color: #2b2b2b;
+            max-width: 650px;
+            margin: 40px auto;
+            padding: 24px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            border: 1px solid #efe6da;
+        }
+        h2 { margin-top: 0; color: #8e7343; }
+        .btn {
+            background: #8e7343;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: 600;
+            width: 100%;
+        }
+        .btn:hover { background: #735c34; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        pre {
+            background: #272822;
+            color: #f8f8f2;
+            padding: 14px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 13px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .badge-success { background: #d4edda; color: #155724; }
+        .badge-pending { background: #fff3cd; color: #856404; }
+        .step { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Sonaraa - Razorpay Payment Test</h2>
+        <p>This page tests the entire end-to-end Razorpay prepaid checkout flow.</p>
+
+        <div class="step">
+            <label><strong>Server URL:</strong></label>
+            <input type="text" id="serverUrl" value="https://sonaraa.in" style="width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px;" />
+        </div>
+
+        <button id="payBtn" class="btn" onclick="startPaymentFlow()">1. Create Order & Open Razorpay</button>
+
+        <div id="statusArea" style="margin-top: 20px; display: none;">
+            <h3>Flow Status: <span id="statusBadge" class="badge badge-pending">In Progress</span></h3>
+            <div id="stepLogs"></div>
+            <pre id="jsonOutput"></pre>
+        </div>
+    </div>
+
+    <script>
+        async function startPaymentFlow() {
+            const btn = document.getElementById('payBtn');
+            const statusArea = document.getElementById('statusArea');
+            const statusBadge = document.getElementById('statusBadge');
+            const stepLogs = document.getElementById('stepLogs');
+            const jsonOutput = document.getElementById('jsonOutput');
+            const serverUrl = document.getElementById('serverUrl').value.replace(/\/$/, "");
+
+            btn.disabled = true;
+            statusArea.style.display = 'block';
+            statusBadge.className = 'badge badge-pending';
+            statusBadge.innerText = 'Creating Order...';
+            stepLogs.innerHTML = '<p>Step 1: Calling <code>POST /api/v1/orders</code> with <code>paymentMethod: "razorpay"</code>...</p>';
+
+            try {
+                // 1. Create Order
+                const orderPayload = {
+                    items: [
+                        { productId: "prod-3ba3b316-2f51-43d8-830f-ea7e70523e3e", quantity: 1 }
+                    ],
+                    shippingAddress: {
+                        fullName: "Test Customer",
+                        email: "customer@example.com",
+                        phone: "9876543210",
+                        addressLine1: "123 Test Street",
+                        city: "Mumbai",
+                        state: "Maharashtra",
+                        pincode: "400053"
+                    },
+                    paymentMethod: "razorpay"
+                };
+
+                const orderRes = await fetch(`${serverUrl}/api/v1/orders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(orderPayload)
+                });
+
+                const orderData = await orderRes.json();
+                jsonOutput.innerText = JSON.stringify(orderData, null, 2);
+
+                if (!orderData.success) {
+                    throw new Error(orderData.error?.message || "Failed to create order");
+                }
+
+                const order = orderData.data;
+                const payment = order.payment;
+
+                stepLogs.innerHTML += `<p>Order Created: <strong>${order.orderNumber}</strong> (Amount: ₹${order.grandTotal})</p>`;
+
+                // If hosted payment link exists, display it
+                if (payment && payment.paymentUrl && !payment.isMock) {
+                    stepLogs.innerHTML += `<p>Direct Razorpay Link Available: <a href="${payment.paymentUrl}" target="_blank">Open on Razorpay</a></p>`;
+                }
+
+                stepLogs.innerHTML += `<p>Step 2: Initializing Razorpay Checkout...</p>`;
+
+                // 2. Open Razorpay Checkout Modal
+                const options = {
+                    key: payment.keyId || "rzp_test_U3dGfPgMqka9Pz",
+                    amount: payment.amountPaise || (order.grandTotal * 100),
+                    currency: payment.currency || "INR",
+                    name: "Sonaraa Jewels",
+                    description: `Order #${order.orderNumber}`,
+                    order_id: (payment.razorpayOrderId && !payment.isMock) ? payment.razorpayOrderId : undefined,
+                    handler: async function (response) {
+                        stepLogs.innerHTML += `<p>Step 3: Razorpay Payment Succeeded! (Payment ID: <code>${response.razorpay_payment_id}</code>)</p>`;
+                        stepLogs.innerHTML += `<p>Step 4: Calling <code>confirm-payment</code> API...</p>`;
+                        statusBadge.innerText = 'Confirming on Server...';
+
+                        // 3. Confirm Payment on Server
+                        const confirmPayload = {
+                            razorpayOrderId: response.razorpay_order_id || payment.razorpayOrderId || "order_test_123",
+                            razorpayPaymentId: response.razorpay_payment_id,
+                            razorpaySignature: response.razorpay_signature || "test_signature"
+                        };
+
+                        const confirmRes = await fetch(`${serverUrl}/api/v1/orders/${order.id}/confirm-payment`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(confirmPayload)
+                        });
+
+                        const confirmData = await confirmRes.json();
+                        jsonOutput.innerText = JSON.stringify(confirmData, null, 2);
+
+                        if (confirmData.success) {
+                            statusBadge.className = 'badge badge-success';
+                            statusBadge.innerText = 'Payment Confirmed!';
+                            stepLogs.innerHTML += `<p style="color: green; font-weight: bold;">Order ${order.orderNumber} is now CONFIRMED and PAID!</p>`;
+                        } else {
+                            statusBadge.innerText = 'Confirmation Failed';
+                            stepLogs.innerHTML += `<p style="color: red;">Error: ${confirmData.error?.message}</p>`;
+                        }
+                        btn.disabled = false;
+                    },
+                    prefill: {
+                        name: order.shippingAddress.fullName,
+                        email: order.shippingAddress.email,
+                        contact: order.shippingAddress.phone
+                    },
+                    theme: { color: "#8e7343" },
+                    modal: {
+                        ondismiss: function() {
+                            stepLogs.innerHTML += `<p style="color: #666;">Payment modal dismissed by user.</p>`;
+                            btn.disabled = false;
+                        }
+                    }
+                };
+
+                const rzp = new Razorpay(options);
+                rzp.open();
+
+            } catch (err) {
+                statusBadge.className = 'badge';
+                statusBadge.style.background = '#f8d7da';
+                statusBadge.style.color = '#721c24';
+                statusBadge.innerText = 'Error';
+                stepLogs.innerHTML += `<p style="color: red;">${err.message}</p>`;
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

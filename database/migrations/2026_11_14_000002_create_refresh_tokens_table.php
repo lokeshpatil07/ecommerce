@@ -1,0 +1,3 @@
+<?php
+use Illuminate\Database\Migrations\Migration; use Illuminate\Database\Schema\Blueprint; use Illuminate\Support\Facades\Schema;
+return new class extends Migration { public function up(): void { Schema::create('refresh_tokens', function(Blueprint $t){ $t->id(); $t->foreignId('user_id')->constrained()->cascadeOnDelete(); $t->char('token_hash',64)->unique(); $t->timestamp('expires_at')->index(); $t->timestamp('revoked_at')->nullable(); $t->foreignId('replaced_by_id')->nullable()->constrained('refresh_tokens')->nullOnDelete(); $t->string('user_agent',500)->nullable(); $t->string('ip_address',45)->nullable(); $t->timestamps(); }); } public function down(): void { Schema::dropIfExists('refresh_tokens'); } };

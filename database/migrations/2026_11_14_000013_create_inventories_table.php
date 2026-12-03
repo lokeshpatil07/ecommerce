@@ -1,0 +1,3 @@
+<?php
+use Illuminate\Database\Migrations\Migration; use Illuminate\Database\Schema\Blueprint; use Illuminate\Support\Facades\Schema;
+return new class extends Migration { public function up(): void { Schema::create('inventories', function(Blueprint $t){ $t->id(); $t->string('public_id',50)->unique(); $t->foreignId('product_variant_id')->constrained()->cascadeOnDelete(); $t->foreignId('warehouse_id')->constrained()->cascadeOnDelete(); $t->unsignedInteger('available_quantity')->default(0); $t->unsignedInteger('reserved_quantity')->default(0); $t->unsignedInteger('low_stock_threshold')->default(5); $t->timestamps(); $t->unique(['product_variant_id','warehouse_id']); }); } public function down(): void { Schema::dropIfExists('inventories'); } };

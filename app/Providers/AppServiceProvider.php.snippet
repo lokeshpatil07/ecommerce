@@ -1,0 +1,3 @@
+// Merge into App\Providers\AppServiceProvider::boot() in your Laravel app:
+use Illuminate\Support\Facades\Gate;
+Gate::define('admin', fn($user) => $user->role === 'admin' && $user->is_active);

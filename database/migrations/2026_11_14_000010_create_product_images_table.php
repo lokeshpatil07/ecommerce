@@ -1,0 +1,3 @@
+<?php
+use Illuminate\Database\Migrations\Migration; use Illuminate\Database\Schema\Blueprint; use Illuminate\Support\Facades\Schema;
+return new class extends Migration { public function up(): void { Schema::create('product_images', function(Blueprint $t){ $t->id(); $t->string('public_id',50)->unique(); $t->foreignId('product_id')->constrained()->cascadeOnDelete(); $t->foreignId('product_variant_id')->nullable()->constrained()->cascadeOnDelete(); $t->string('url',2048); $t->string('alt_text')->nullable(); $t->unsignedInteger('display_order')->default(0); $t->boolean('is_hover')->default(false); $t->timestamps(); }); } public function down(): void { Schema::dropIfExists('product_images'); } };
